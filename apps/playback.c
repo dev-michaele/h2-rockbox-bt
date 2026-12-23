@@ -900,7 +900,7 @@ static void clear_last_folder_album_art(void)
 /* Set up the audio buffer for playback
  * filebuflen must be pre-initialized with the maximum size */
 static void audio_reset_buffer_noalloc(
-    void *filebuf)
+    void *filebuf, bool allow_fail)
 {
     /*
      * Layout audio buffer as follows:
@@ -956,6 +956,16 @@ static void audio_reset_buffer_noalloc(
     return;
 
 bufpanic:
+    if (allow_fail)
+    {
+        /* Playback-start path: the boot race (Bluetooth stack, tagcache)
+           can leave the buffer too small right after power-on. Refuse
+           playback instead of crashing the player; the next start
+           retries the whole buffer setup. */
+        buffer_state = AUDIOBUF_STATE_TRASHED;
+        logf("%s(): EOM (%zu > %zu)", __func__, allocsize, filebuflen);
+        return;
+    }
     panicf("%s(): EOM (%zu > %zu)", __func__, allocsize, filebuflen);
 }
 
@@ -1050,11 +1060,11 @@ static int shrink_callback(int handle, unsigned hints, void* start, size_t old_s
     {
         case BUFLIB_SHRINK_POS_BACK:
             core_shrink(handle, start, size);
-            audio_reset_buffer_noalloc(start);
+            audio_reset_buffer_noalloc(start, false);
             break;
         case BUFLIB_SHRINK_POS_FRONT:
             core_shrink(handle, start + wanted_size, size);
-            audio_reset_buffer_noalloc(start + wanted_size);
+            audio_reset_buffer_noalloc(start + wanted_size, false);
             break;
     }
     if (playing || play_queued)
@@ -1082,8 +1092,27 @@ static void audio_reset_buffer(void)
         talk_buffer_set_policy(TALK_BUFFER_LOOSE); /* back off voice buffer */
     audiobuf_handle = core_alloc_maximum(&filebuflen, &ops);
 
+    /* HARDENING: in the first seconds after power-on the Bluetooth stack
+       and the tagcache can still be claiming memory, so the audio buffer
+       can come up too small (EOM) or fail to allocate at all (OOM). Wait
+       for the contenders to settle instead of panicking the player. */
+    int tries = 30;
+    while ((audiobuf_handle <= 0 || filebuflen < pcmbuf_size_reqd())
+           && tries-- > 0)
+    {
+        if (audiobuf_handle > 0)
+        {
+            core_free(audiobuf_handle);
+            audiobuf_handle = 0;
+        }
+        sleep(HZ/5); /* 200 ms per retry, ~6 s worst case */
+        if (core_allocatable() < pcmbuf_size_reqd())
+            talk_buffer_set_policy(TALK_BUFFER_LOOSE);
+        audiobuf_handle = core_alloc_maximum(&filebuflen, &ops);
+    }
+
     if (audiobuf_handle > 0)
-        audio_reset_buffer_noalloc(core_get_data(audiobuf_handle));
+        audio_reset_buffer_noalloc(core_get_data(audiobuf_handle), true);
     else
     /* someone is abusing core_alloc_maximum(). Fix this evil guy instead of
      * trying to handle OOM without hope */

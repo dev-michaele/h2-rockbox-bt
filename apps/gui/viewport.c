@@ -112,7 +112,7 @@ static void toggle_theme(enum screen_type screen, bool force)
         if (!sb_get_persistent_title(i))
             sb_set_title_text(NULL, Icon_NOICON, i);
     }
-    skinlist_set_cfg(screen, NULL);
+    skinlist_set_cfg(screen, NULL, 0);
     toggle_events(enable_event);
 
     if (is_theme_enabled(screen))

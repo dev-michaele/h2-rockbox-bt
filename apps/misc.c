@@ -1882,7 +1882,7 @@ static void push_current_activity_refresh(enum current_activity screen, bool ref
     current_activity[current_activity_top++] = screen;
     FOR_NB_SCREENS(i)
     {
-        skinlist_set_cfg(i, NULL);
+        skinlist_set_cfg(i, NULL, 0);
         if (refresh)
             skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
     }
@@ -1895,7 +1895,7 @@ static void pop_current_activity_refresh(bool refresh)
     current_activity_top--;
     FOR_NB_SCREENS(i)
     {
-        skinlist_set_cfg(i, NULL);
+        skinlist_set_cfg(i, NULL, 0);
         if (refresh)
             skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
     }
@@ -1920,7 +1920,7 @@ void pop_current_activity(void)
     current_activity_top--;
     FOR_NB_SCREENS(i)
     {
-        skinlist_set_cfg(i, NULL);
+        skinlist_set_cfg(i, NULL, 0);
         if (ACTIVITY_REFRESH_NOW == refresh)
             skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
     }

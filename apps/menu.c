@@ -804,7 +804,7 @@ int do_menu(const struct menu_item_ex *start_menu, int *start_selected,
     {
         sb_set_persistent_title(lists.title, lists.title_icon, i);
         viewportmanager_theme_undo(i, false);
-        skinlist_set_cfg(i, NULL); /* Bugfix dangling reference in skin_draw() */
+        skinlist_set_cfg(i, NULL, 0); /* Bugfix dangling reference in skin_draw() */
     }
 #ifdef HAVE_TOUCHSCREEN
     /* This is needed because this function runs the settings menu and we do
